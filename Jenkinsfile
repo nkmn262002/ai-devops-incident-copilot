@@ -56,6 +56,34 @@ pipeline {
             }
         }
 
+
+        stage('Push to AWS ECR') {
+            steps {
+                sh '''
+                    export AWS_REGION=eu-north-1
+
+                    AWS_ACCOUNT_ID=$(aws sts get-caller-identity \
+                    --query Account --output text)
+
+                    ECR_REGISTRY=$AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com
+
+                    aws ecr get-login-password --region $AWS_REGION | \
+                    docker login --username AWS --password-stdin $ECR_REGISTRY
+
+                    docker tag incident-copilot:v1 \
+                    $ECR_REGISTRY/incident-copilot:$BUILD_NUMBER
+
+                    docker tag incident-copilot:v1 \
+                    $ECR_REGISTRY/incident-copilot:latest
+
+                    docker push $ECR_REGISTRY/incident-copilot:$BUILD_NUMBER
+
+                    docker push $ECR_REGISTRY/incident-copilot:latest
+                '''
+            }
+        }
+
+
         stage('Deploy Application') {
             steps {
                 sh '''
