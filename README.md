@@ -61,3 +61,4 @@ Production integrations require further testing.
 ## Author
 
 M N Nitish Kumar
+CI/CD automated using Jenkins and Trivy.
