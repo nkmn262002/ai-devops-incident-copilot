@@ -6,29 +6,29 @@ pipeline {
     options {
         disableConcurrentBuilds()
         timestamps()
+        skipDefaultCheckout(true)
+    }
+
+    triggers {
+        pollSCM('H/2 * * * *')
     }
 
     stages {
 
         stage('Checkout') {
             steps {
-                echo 'Downloading source code from GitHub'
                 checkout scm
             }
         }
 
         stage('Validate Python') {
             steps {
-                echo 'Checking Python syntax'
-
                 sh 'python3 -m compileall -q app/'
             }
         }
 
         stage('Docker Build') {
             steps {
-                echo 'Building Incident Copilot image'
-
                 sh 'docker build -t incident-copilot:v1 .'
             }
         }
@@ -41,12 +41,61 @@ pipeline {
                 '''
             }
         }
+
+        stage('Security Scan') {
+            steps {
+                sh '''
+                    docker run --rm \
+                    -v /var/run/docker.sock:/var/run/docker.sock \
+                    -v trivy-cache:/root/.cache/trivy \
+                    aquasec/trivy:latest image \
+                    --severity HIGH,CRITICAL \
+                    --exit-code 0 \
+                    incident-copilot:v1
+                '''
+            }
+        }
+
+        stage('Deploy Application') {
+            steps {
+                sh '''
+                    umask 077
+                    cp /etc/incident-copilot/.env .env
+
+                    docker compose -p incident-copilot \
+                    up -d --no-build
+
+                    docker compose -p incident-copilot ps
+                '''
+            }
+        }
+
+        stage('Health Check') {
+            steps {
+                sh '''
+                    for i in $(seq 1 12); do
+                        if curl -fsS http://localhost:8000/healthz; then
+                            echo "Application is healthy"
+                            exit 0
+                        fi
+                        sleep 5
+                    done
+
+                    echo "Health check failed"
+                    exit 1
+                '''
+            }
+        }
     }
 
     post {
 
+        always {
+            sh 'rm -f .env'
+        }
+
         success {
-            echo 'Pipeline completed successfully'
+            echo 'CI/CD pipeline completed successfully'
         }
 
         failure {
