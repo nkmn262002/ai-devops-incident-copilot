@@ -1,0 +1,10 @@
+fastapi
+uvicorn[standard]
+httpx
+anthropic
+arq
+redis>=5
+tenacity
+boto3
+kubernetes
+pydantic>=2

@@ -1,0 +1,10 @@
+venv/
+.env
+.env.*
+.git/
+__pycache__/
+**/__pycache__/
+*.pyc
+*.pem
+*.ppk
+*.log
